@@ -27,6 +27,7 @@ def verify_evidence_bundle_reference(
     receipt_path: str | Path | None = None,
     expected_bundle_sha256: str | None = None,
     expected_schema_sha256: str = CANONICAL_SCHEMA_SHA256,
+    target_binding_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Validate one QRP bundle without importing it into ARW research state.
 
@@ -42,15 +43,17 @@ def verify_evidence_bundle_reference(
     schema_sha256 = _sha256(_normalize_schema_line_endings(schema_bytes)) if schema_bytes is not None else None
     expected_bundle = _normalized_sha256(expected_bundle_sha256)
     expected_schema = _normalized_sha256(expected_schema_sha256)
+    binding_bytes, binding_error = _read_bytes(Path(target_binding_path)) if target_binding_path is not None else (None, False)
+    fingerprint_inputs = {
+        "bundle_sha256": bundle_sha256,
+        "expected_bundle_sha256": expected_bundle,
+        "schema_sha256": schema_sha256,
+        "expected_schema_sha256": expected_schema,
+    }
+    if target_binding_path is not None:
+        fingerprint_inputs["target_binding_sha256"] = _sha256(binding_bytes) if binding_bytes is not None else None
     fingerprint = _sha256(
-        _canonical_bytes(
-            {
-                "bundle_sha256": bundle_sha256,
-                "expected_bundle_sha256": expected_bundle,
-                "schema_sha256": schema_sha256,
-                "expected_schema_sha256": expected_schema,
-            }
-        )
+        _canonical_bytes(fingerprint_inputs)
     )
 
     blockers: list[str] = []
@@ -90,6 +93,12 @@ def verify_evidence_bundle_reference(
         blockers=blockers,
         warnings=warnings,
     )
+    if target_binding_path is not None:
+        binding_blockers: list[str] = []
+        binding = _load_json_object(binding_bytes, "target_binding", binding_blockers) if binding_bytes is not None else None
+        if binding_error:
+            binding_blockers.append("target_binding_unreadable")
+        receipt["target_binding"] = _assess_target_binding(payload, binding, receipt["ok"], binding_blockers)
     if receipt_path is None:
         return receipt
 
@@ -104,6 +113,66 @@ def verify_evidence_bundle_reference(
 
 def receipt_sha256(receipt: dict[str, Any]) -> str:
     return _sha256(_canonical_bytes(receipt))
+
+
+def _assess_target_binding(payload: dict[str, Any] | None, binding: dict[str, Any] | None,
+                           structure_ok: bool, errors: list[str]) -> dict[str, Any]:
+    """Compare supplied annotations only; never infer a clinical fact or assess source support."""
+    missing = list(errors)
+    mismatch: list[str] = []
+    obj = binding or {}
+    target = obj.get("target") if isinstance(obj.get("target"), dict) else {}
+    observed = obj.get("evidence_annotation") if isinstance(obj.get("evidence_annotation"), dict) else {}
+    fields = ("evaluation_id", "target_id", "subject", "population", "polarity", "time_type", "time_value",
+              "claim_id", "evidence_id", "source_id", "source_sha256", "excerpt")
+
+    def supplied(value: Any) -> bool:
+        return isinstance(value, str) and bool(value.strip()) and value.strip().lower() not in {"unknown", "unassessed", "unknown_time"}
+
+    for name in fields:
+        a, b = target.get(name), observed.get(name)
+        if not supplied(a) or not supplied(b):
+            missing.append(name)
+        elif a != b:
+            mismatch.append(name)
+    for name, row in (("target_annotation_source", target), ("evidence_annotation_source", observed)):
+        if not supplied(row.get("annotation_source")):
+            missing.append(name)
+    if not structure_ok or payload is None:
+        missing.append("reference_structure_not_accepted")
+    evidence_id, claim_id, source_id = (observed.get(k) for k in ("evidence_id", "claim_id", "source_id"))
+    for name, value in (("evidence_id", evidence_id), ("claim_id", claim_id), ("source_id", source_id),
+                        ("source_sha256", observed.get("source_sha256")), ("excerpt", observed.get("excerpt"))):
+        if not supplied(value):
+            missing.append(name)
+    if supplied(claim_id) and supplied(target.get("claim_id")) and claim_id != target["claim_id"]:
+        mismatch.append("claim_id")
+    elif not supplied(target.get("claim_id")):
+        missing.append("target_claim_id")
+    if structure_ok and payload is not None and all(supplied(v) for v in (evidence_id, claim_id, source_id)):
+        evidence = next((e for e in _dict_rows(payload, "evidence") if e.get("evidence_id") == evidence_id), None)
+        source = next((s for s in _dict_rows(payload, "sources") if s.get("source_id") == source_id), None)
+        if evidence is None or source is None:
+            mismatch.append("reference_id")
+        else:
+            if evidence.get("claim_id") != claim_id or evidence.get("source_id") != source_id:
+                mismatch.append("evidence_reference")
+            if (evidence.get("relation") != "supports" or evidence.get("evidence_status") != "verified"
+                    or evidence.get("review_status") != "reviewed" or evidence.get("ai_synthesis")
+                    or evidence_id not in (payload.get("guarded_final_answer") or {}).get("evidence_ids", [])
+                    or claim_id not in (payload.get("guarded_final_answer") or {}).get("claim_ids", [])):
+                mismatch.append("guarded_support_reference")
+            if supplied(observed.get("excerpt")) and observed["excerpt"] != evidence.get("excerpt"):
+                mismatch.append("excerpt")
+            source_hash = source.get("hash") or {}
+            if source_hash.get("status") != "verified" or not supplied(source_hash.get("value")):
+                missing.append("verified_source_version")
+            elif supplied(observed.get("source_sha256")) and observed["source_sha256"] != source_hash["value"]:
+                mismatch.append("source_sha256")
+    return {"status": "mismatch" if mismatch else "unassessed" if missing else "matched_annotations",
+            "evaluation_id": target.get("evaluation_id"), "target_id": target.get("target_id"),
+            "mismatches": sorted(set(mismatch)), "missing": sorted(set(missing)),
+            "meaning": "explicit_annotation_comparison_only_not_semantic_support_or_clinical_validation"}
 
 
 def _validate_json_schema(payload: dict[str, Any], schema: dict[str, Any], blockers: list[str]) -> None:

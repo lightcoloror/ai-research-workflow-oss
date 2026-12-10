@@ -369,6 +369,7 @@ def build_parser(config: ResearchConfig | None = None) -> argparse.ArgumentParse
     evidence_bundle.add_argument("--schema", required=True, help="Authoritative QRP research-output.v1 JSON Schema")
     evidence_bundle.add_argument("--receipt", required=True, help="Deterministic validation receipt path")
     evidence_bundle.add_argument("--expected-bundle-sha256", help="Optional expected artifact SHA-256")
+    evidence_bundle.add_argument("--target-binding", help="Optional explicit target and evidence annotations to compare; no clinical inference")
     evidence_bundle.add_argument(
         "--expected-schema-sha256",
         default=CANONICAL_SCHEMA_SHA256,
@@ -445,6 +446,7 @@ def command_evidence_bundle_verify(args: argparse.Namespace) -> int:
             receipt_path=args.receipt,
             expected_bundle_sha256=args.expected_bundle_sha256,
             expected_schema_sha256=args.expected_schema_sha256,
+            target_binding_path=args.target_binding,
         )
     except (OSError, TimeoutError, ValueError):
         receipt = {
@@ -460,7 +462,7 @@ def command_evidence_bundle_verify(args: argparse.Namespace) -> int:
             "human_review_required": True,
         }
     print(json.dumps(receipt, ensure_ascii=False, indent=2, sort_keys=True))
-    return 0 if receipt.get("ok") else 1
+    return 0 if receipt.get("ok") and (not args.target_binding or (receipt.get("target_binding") or {}).get("status") == "matched_annotations") else 1
 
 
 def _load_json_object(path: str | Path) -> dict:
