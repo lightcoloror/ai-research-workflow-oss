@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -74,6 +75,7 @@ def test_cli_handoff_and_submission(standalone, tmp_path, capsys):
     args = [
         "execute", task, "--instruction-file", str(instruction), "--output-dir", str(tmp_path / "run"),
         "--state-dir", str(tmp_path / "state"), "--artifact", str(artifact), "--host-runtime", "codex",
+        "--biometric-data", "--allow-cloud-override",
     ]
     if standalone:
         args.append("--standalone")
@@ -81,6 +83,10 @@ def test_cli_handoff_and_submission(standalone, tmp_path, capsys):
     result = json.loads(capsys.readouterr().out)
     assert result["status"] == "awaiting_host_agent"
     handoff = result if standalone else result["metadata"]
+    assert handoff["local_first_recommended"] is True
+    packet = json.loads(Path(handoff["packet_path"]).read_text(encoding="utf-8"))
+    assert packet["privacy_tier"] == "sensitive"
+    assert packet["cloud_override_approved"] is True
     submission = {
         "packet_path": handoff["packet_path"], "packet_sha256": handoff["packet_sha256"],
         "output_dir": tmp_path / "submitted", "result_data": {"review": "synthetic response"},
@@ -176,3 +182,77 @@ def test_mpg_routes_all_slots_and_reuses_one_provider_key(tmp_path, monkeypatch)
         assert result["candidate_only"] is True
         assert value not in json.dumps(result)
     assert calls == list(bridge.CAPABILITIES)
+
+
+@pytest.mark.parametrize("standalone", [True, False])
+@pytest.mark.parametrize(
+    ("capability", "flags", "target", "reason", "active"),
+    [
+        ("text", [], "local", None, False),
+        ("text", ["--allow-cloud-override"], "host_agent", None, True),
+        ("text", ["--allow-cloud-override", "--strict-local"], "local", None, False),
+        ("text", ["--allow-cloud-override", "--override-mode", "local"], "local", None, True),
+        ("text", ["--override-mode", "online_api"], None, "privacy_requires_local", False),
+        ("text", ["--allow-cloud-override", "--override-mode", "online_api"], None, "authorization_required", True),
+        ("asr", ["--allow-cloud-override"], None, "authorization_required", True),
+        ("asr", ["--allow-cloud-override", "--authorized", "--max-cost-usd", "nan"], None, "invalid_cost_ceiling", True),
+        ("asr", ["--allow-cloud-override", "--authorized", "--max-cost-usd", "0.25"], "online_api", None, True),
+        (
+            "text", ["--allow-cloud-override", "--host-runtime", "headless_online", "--authorized", "--max-cost-usd", "0.25"],
+            "online_api", None, True,
+        ),
+    ],
+)
+def test_biometric_cli_route_priority(standalone, capability, flags, target, reason, active, tmp_path, monkeypatch, capsys):
+    if standalone:
+        monkeypatch.setenv("OPENAI_API_KEY", "synthetic-routing-value")
+    else:
+        router = pytest.importorskip("model_provider_gateway.capability_router")
+        catalog = pytest.importorskip("model_provider_gateway.universal_catalog")
+
+        class MemoryStore:
+            def __init__(self):
+                self.values = {}
+
+            def get(self, name):
+                return self.values.get(name)
+
+            def set(self, name, secret):
+                self.values[name] = secret
+
+        store = MemoryStore()
+        monkeypatch.setattr(router, "_default_secret_store", lambda: store)
+        service = catalog.UniversalOnboardingService(catalog.UniversalProfileStore(tmp_path), store)
+        service.onboard_provider("openai", preset_id="openai-gpt-5-6-luna", api_key="synthetic-routing-value")
+        service.onboard_provider("assemblyai", preset_id="assemblyai-universal-2", api_key="synthetic-routing-value")
+        slots = router.CapabilityRoutingStore(tmp_path)
+        slots.bind_slot("text", mode="online_api", provider_id="openai")
+        slots.bind_slot("asr", mode="online_api", provider_id="assemblyai")
+
+    args = ["route", capability, "--biometric-data", "--state-dir", str(tmp_path), *flags]
+    if standalone:
+        args.append("--standalone")
+    assert bridge.main(args) == {None: 2, "local": 0, "host_agent": 11, "online_api": 0}[target]
+    row = json.loads(capsys.readouterr().out)
+    assert row["dispatch_target"] == target
+    assert row["reason"] == reason
+    assert row["privacy_tier"] == "sensitive"
+    assert row["local_first_recommended"] is True
+    assert row["cloud_override_active"] is active
+    assert "Prefer local" in row["privacy_advisory"]
+    if reason:
+        assert row["detail"]
+    assert "synthetic-routing-value" not in json.dumps(row)
+
+
+def test_mpg_preserves_bound_local_slot_on_sensitive_cloud_opt_in(tmp_path):
+    router = pytest.importorskip("model_provider_gateway.capability_router")
+    store = router.CapabilityRoutingStore(tmp_path)
+    store.bind_slot("text", mode="local")
+    before = store.load()
+    row = bridge.resolve_capability(
+        "text", state_dir=tmp_path, host_runtime="codex", biometric_data=True,
+        allow_cloud_override=True, secret_store=object(),
+    )
+    assert (row["dispatch_target"], row["exit_code"]) == ("local", 0)
+    assert store.load() == before

@@ -24,6 +24,7 @@ TASK_CAPABILITIES = {
 }
 CAPABILITIES = ("text", "vision", "asr", "ocr", "tts", "embedding", "image_gen")
 HOST_PRESETS = ("antigravity", "codex", "claude_code", "cursor", "headless_online", "strict_local")
+ROUTING_MODES = ("local", "host_agent", "online_api")
 EXIT_AWAITING_HOST_AGENT = 11
 
 # Capability-specific choices for independent adapters. Environment values stay in process.
@@ -52,7 +53,10 @@ def _gateway(standalone):
     return partial(import_module, package="model_provider_gateway")
 
 
-def _routing_options(task, host_runtime, privacy_tier, strict_local, allow_cloud_override, gateway):
+def _routing_options(
+    task, host_runtime, privacy_tier, strict_local, allow_cloud_override,
+    biometric_data, authorized, max_cost_usd, override_mode,
+):
     capability = TASK_CAPABILITIES.get(task, task)
     if capability not in CAPABILITIES:
         raise ValueError(f"unsupported capability or task: {task}")
@@ -60,63 +64,154 @@ def _routing_options(task, host_runtime, privacy_tier, strict_local, allow_cloud
         raise ValueError(f"unsupported host preset: {host_runtime}")
     if privacy_tier not in ("public", "synthetic", "sensitive"):
         raise ValueError(f"unsupported privacy tier: {privacy_tier}")
-    force_local = (
-        strict_local or host_runtime == "strict_local"
-        or (privacy_tier == "sensitive" and not allow_cloud_override)
-    )
-    mode = "local" if force_local else None
-    if not force_local and gateway and host_runtime:
-        mode = gateway(".capability_router").HOST_AGENT_PRESETS[host_runtime]["slot_modes"][capability]
-    return capability, {
+    if override_mode is not None and override_mode not in ROUTING_MODES:
+        raise ValueError(f"unsupported routing mode: {override_mode}")
+    options = {
         "privacy_tier": privacy_tier,
-        "strict_local": force_local,
+        "strict_local": strict_local or host_runtime == "strict_local",
         "allow_cloud_override": allow_cloud_override,
         "host_agent_available": host_runtime != "headless_online",
-        "override_mode": mode,
+        "biometric_data": biometric_data,
+        "authorized": authorized,
+        "max_cost_usd": max_cost_usd,
     }
+    if override_mode is not None:
+        options["override_mode"] = override_mode
+    return capability, options
 
 
-def _standalone_route(capability, preset, force_local):
+class _RequestRoutingStore:
+    """Present a request-scoped routing view without saving it to MPG state."""
+
+    def __init__(self, store, capability, preset, mode):
+        self.state_dir = store.state_dir
+        self._store = store
+        self._capability = capability
+        self._preset = preset
+        self._mode = mode
+
+    def load(self):
+        routing = self._store.load()
+        slots = routing["slots"]
+        slot = slots[self._capability]
+        return {
+            **routing,
+            "host_agent_preset": self._preset or routing["host_agent_preset"],
+            "slots": {**slots, self._capability: {**slot, "mode": self._mode(slot["mode"])}},
+        }
+
+
+def _gateway_routing_options(gateway, state_dir, capability, preset, options):
+    sensitive = options["biometric_data"] or options["privacy_tier"] == "sensitive"
+    local_only = options["strict_local"] or (sensitive and not options["allow_cloud_override"])
+    default_local = local_only and "override_mode" not in options
+    if not preset and not default_local:
+        return options
+    router = gateway(".capability_router")
+    preset_mode = router.HOST_AGENT_PRESETS[preset]["slot_modes"][capability] if preset else None
+
+    def slot_mode(current_mode):
+        if default_local:
+            return "local"
+        if sensitive and current_mode == "local":
+            return current_mode
+        return preset_mode or current_mode
+
+    store = router.CapabilityRoutingStore(Path(state_dir) if state_dir is not None else None)
+    return {**options, "routing_store": _RequestRoutingStore(store, capability, preset, slot_mode)}
+
+
+def _standalone_route(
+    capability, preset, *, privacy_tier, strict_local, allow_cloud_override,
+    host_agent_available, biometric_data, authorized, max_cost_usd, override_mode=None,
+):
+    if biometric_data:
+        privacy_tier = "sensitive"
+    sensitive = privacy_tier == "sensitive"
+    local_only = strict_local or (sensitive and not allow_cloud_override)
     host_caps = {"text", "vision", "ocr"}
     if preset in ("antigravity", "codex"):
         host_caps.add("image_gen")
-    mode = "online_api"
-    if force_local:
-        mode = "local"
-    elif preset != "headless_online" and capability in host_caps:
-        mode = "host_agent"
-    providers = []
-    if mode == "online_api":
-        providers = [
-            provider for provider, (env, caps) in PROVIDER_ENV.items()
-            if capability in caps and os.environ.get(env, "").strip()
-        ]
-    ready = mode != "online_api" or bool(providers)
-    return {
+    host_supported = capability in host_caps
+    mode = override_mode
+    if mode is None:
+        if local_only:
+            mode = "local"
+        elif host_agent_available and host_supported:
+            mode = "host_agent"
+        else:
+            mode = "online_api"
+
+    route = {
         "capability": capability,
         "host_agent_preset": preset,
         "effective_mode": mode,
-        "dispatch_target": mode if ready else None,
-        "status": "ready" if ready else "needs_configuration",
-        "reason": None if ready else "credential_missing",
-        "exit_code": (EXIT_AWAITING_HOST_AGENT if mode == "host_agent" else 0) if ready else 2,
-        "available_env_providers": providers,
+        "privacy_tier": privacy_tier,
+        "cloud_override_active": sensitive and allow_cloud_override and not strict_local,
+        "available_env_providers": [],
         "automatic_fallback_allowed": False,
+    }
+    if sensitive:
+        route.update(
+            local_first_recommended=True,
+            privacy_advisory="Prefer local processing for sensitive or biometric data.",
+        )
+
+    reason = detail = None
+    if local_only and mode != "local":
+        reason = "privacy_requires_local"
+        detail = (
+            "strict_local forces local execution and cannot route to host_agent or online_api cloud models."
+            if strict_local else
+            "Sensitive requests default to local. Pass allow_cloud_override=True "
+            "(and authorized=True with a cost ceiling for online_api) to opt in to cloud routing."
+        )
+    elif mode == "host_agent" and not host_agent_available:
+        reason = "host_agent_unavailable_in_headless_mode"
+        detail = "This slot is bound to host_agent, which is unavailable in headless mode."
+    elif mode == "host_agent" and sensitive and not host_supported:
+        reason = "host_agent_capability_unsupported"
+    elif mode == "online_api" and sensitive:
+        if not authorized:
+            reason = "authorization_required"
+            detail = "Sensitive online routing requires authorized=True."
+        elif max_cost_usd is None or not math.isfinite(max_cost_usd) or max_cost_usd <= 0:
+            reason = "invalid_cost_ceiling"
+            detail = "Sensitive online routing requires an explicit, finite, positive max_cost_usd."
+    if reason:
+        return {**route, "dispatch_target": None, "status": "blocked", "reason": reason, "detail": detail, "exit_code": 2}
+
+    if mode == "online_api":
+        route["available_env_providers"] = [
+            provider for provider, (env, caps) in PROVIDER_ENV.items()
+            if capability in caps and os.environ.get(env, "").strip()
+        ]
+        if not route["available_env_providers"]:
+            return {
+                **route, "dispatch_target": None, "status": "needs_configuration",
+                "reason": "credential_missing", "exit_code": 2,
+            }
+    return {
+        **route, "dispatch_target": mode, "status": "ready", "reason": None,
+        "exit_code": EXIT_AWAITING_HOST_AGENT if mode == "host_agent" else 0,
     }
 
 
 def resolve_capability(
     task, *, state_dir=None, host_runtime=None, privacy_tier="public", strict_local=False,
-    allow_cloud_override=False, standalone=False, secret_store=None,
+    allow_cloud_override=False, standalone=False, secret_store=None, biometric_data=False,
+    authorized=False, max_cost_usd=None, override_mode=None,
 ):
     """Resolve one capability without network calls or exposing credentials."""
     gateway = _gateway(standalone)
     capability, options = _routing_options(
-        task, host_runtime, privacy_tier, strict_local, allow_cloud_override, gateway,
+        task, host_runtime, privacy_tier, strict_local, allow_cloud_override,
+        biometric_data, authorized, max_cost_usd, override_mode,
     )
     if gateway is None:
-        decision = _standalone_route(capability, host_runtime or "antigravity", options["strict_local"])
+        decision = _standalone_route(capability, host_runtime or "antigravity", **options)
     else:
+        options = _gateway_routing_options(gateway, state_dir, capability, host_runtime, options)
         decision = gateway(".capability_router").resolve_capability_route(
             capability, state_dir=state_dir, secret_store=secret_store, **options,
         )
@@ -124,11 +219,10 @@ def resolve_capability(
         fields = (
             "capability", "host_agent_preset", "effective_mode", "dispatch_target", "status",
             "reason", "exit_code", "provider_id", "preset_id", "local_adapter_id",
-            "routing_revision", "automatic_fallback_allowed",
+            "routing_revision", "automatic_fallback_allowed", "privacy_tier",
+            "local_first_recommended", "privacy_advisory", "cloud_override_active", "detail",
         )
         decision = {key: decision.get(key) for key in fields}
-        if host_runtime:
-            decision["host_agent_preset"] = host_runtime
     return {"backend": "standalone" if gateway is None else "model_provider_gateway", **decision}
 
 
@@ -160,27 +254,33 @@ def execute_capability(
     task, *, instruction, output_dir, artifacts=(), state_dir=None, host_runtime=None,
     privacy_tier="public", strict_local=False, allow_cloud_override=False, standalone=False,
     authorized=False, max_cost_usd=0.0, secret_store=None, transport=None, ledger_path=None,
-    request_id=None,
+    request_id=None, biometric_data=False, override_mode=None,
 ):
     """Execute via MPG, or dispatch to an independent local, host or provider adapter."""
     if not instruction.strip():
         raise ValueError("instruction must not be empty")
-    if not math.isfinite(max_cost_usd) or max_cost_usd < 0:
+    if max_cost_usd is None:
+        max_cost_usd = 0.0
+    if not (biometric_data or privacy_tier == "sensitive") and (
+        not math.isfinite(max_cost_usd) or max_cost_usd < 0
+    ):
         raise ValueError("max_cost_usd must be finite and nonnegative")
     gateway = _gateway(standalone)
     capability, options = _routing_options(
-        task, host_runtime, privacy_tier, strict_local, allow_cloud_override, gateway,
+        task, host_runtime, privacy_tier, strict_local, allow_cloud_override,
+        biometric_data, authorized, max_cost_usd, override_mode,
     )
     if gateway is not None:
+        options = _gateway_routing_options(gateway, state_dir, capability, host_runtime, options)
         result = gateway(".multimodal_execution").execute_capability_via_router(
             capability=capability, consumer_id=CONSUMER_ID, task=task, instruction=instruction,
             artifacts=artifacts, output_dir=output_dir, state_dir=state_dir, secret_store=secret_store,
-            authorized=authorized, max_cost_usd=max_cost_usd, transport=transport, ledger_path=ledger_path,
+            transport=transport, ledger_path=ledger_path,
             request_id=request_id, **options,
         )
         return {**result, "backend": "model_provider_gateway", "candidate_only": True}
 
-    route = _standalone_route(capability, host_runtime or "antigravity", options["strict_local"])
+    route = _standalone_route(capability, host_runtime or "antigravity", **options)
     target = route["dispatch_target"]
     if target == "online_api" and (not authorized or max_cost_usd == 0):
         return {
@@ -197,8 +297,8 @@ def execute_capability(
         "handoff_id": packet_id,
         "task": task,
         "capability": capability,
-        "privacy_tier": privacy_tier,
-        "cloud_override_approved": privacy_tier == "sensitive" and allow_cloud_override,
+        "privacy_tier": route["privacy_tier"],
+        "cloud_override_approved": route["cloud_override_active"],
         "instruction": instruction,
         "artifacts": [_artifact(path) for path in artifacts],
         "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
@@ -263,8 +363,6 @@ def main(argv=None):
     execute.add_argument("--instruction-file", required=True, type=Path)
     execute.add_argument("--output-dir", required=True, type=Path)
     execute.add_argument("--artifact", action="append", default=[])
-    execute.add_argument("--authorized", action="store_true")
-    execute.add_argument("--max-cost-usd", type=float, default=0.0)
     execute.add_argument("--ledger-path", type=Path)
     execute.add_argument("--request-id")
     for command in (route, execute):
@@ -274,6 +372,10 @@ def main(argv=None):
         command.add_argument("--privacy-tier", choices=("public", "synthetic", "sensitive"), default="public")
         command.add_argument("--strict-local", action="store_true")
         command.add_argument("--allow-cloud-override", action="store_true")
+        command.add_argument("--biometric-data", action="store_true")
+        command.add_argument("--authorized", action="store_true")
+        command.add_argument("--max-cost-usd", type=float)
+        command.add_argument("--override-mode", choices=ROUTING_MODES)
     submit = commands.add_parser("submit")
     submit.add_argument("packet_path", type=Path)
     submit.add_argument("--packet-sha256", required=True)
@@ -292,13 +394,13 @@ def main(argv=None):
             options = {
                 key: getattr(args, key) for key in (
                     "standalone", "state_dir", "host_runtime", "privacy_tier", "strict_local", "allow_cloud_override",
+                    "biometric_data", "authorized", "max_cost_usd", "override_mode",
                 )
             }
             if args.command == "execute":
                 result = execute_capability(
                     args.task, instruction=args.instruction_file.read_text(encoding="utf-8"),
-                    artifacts=args.artifact, output_dir=args.output_dir, authorized=args.authorized,
-                    max_cost_usd=args.max_cost_usd, ledger_path=args.ledger_path,
+                    artifacts=args.artifact, output_dir=args.output_dir, ledger_path=args.ledger_path,
                     request_id=args.request_id, **options,
                 )
             elif args.task:
