@@ -4,9 +4,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .citation_guard import citation_index
 from .models import Claim, Evidence, Source, Verdict
 from .query_expansion import expand_claim_queries
 from .research_integrity import evaluate_research_integrity
+from .source_independence import assess_source_independence
 
 
 def run_quality(data_dir: Path, run_id: str) -> dict[str, Any]:
@@ -29,17 +31,24 @@ def quality_for_report(report: dict[str, Any]) -> dict[str, Any]:
     citation_rows = list(report.get("claim_citations") or [])
     findings = [str(item) for item in report.get("findings", []) or []]
 
-    evidence_by_id = {str(item.get("id")): item for item in evidence if item.get("id")}
-    source_by_id = {str(item.get("id")): item for item in sources if item.get("id")}
+    evidence_by_id, ambiguous_evidence = citation_index(evidence)
+    source_by_id, ambiguous_sources = citation_index(sources)
+    for sid in ambiguous_sources:
+        source_by_id.pop(sid)
     citation_by_claim = _citation_rows_by_claim(citation_rows)
     claim_quality: list[dict[str, Any]] = []
 
     for claim in claims:
         row = citation_by_claim.get(str(claim.get("id") or "")) or citation_by_claim.get(str(claim.get("text") or "")) or {}
-        evidence_ids = [str(item) for item in (row.get("evidence_ids") or claim.get("evidence_ids") or []) if item]
+        evidence_ids = [str(item) for item in (claim.get("evidence_ids") or row.get("evidence_ids") or []) if item]
         source_ids = _source_ids_for_evidence(evidence_ids, evidence_by_id)
         if row.get("source_ids"):
             source_ids = _dedupe([*source_ids, *[str(item) for item in row.get("source_ids") or [] if item]])
+        lineage = assess_source_independence(
+            (evidence_by_id[ref] for ref in dict.fromkeys(evidence_ids)
+             if ref in evidence_by_id and ref not in ambiguous_evidence),
+            source_by_id, claim=str(claim.get("text") or ""),
+        )
         text_lengths = [_evidence_text_length(evidence_by_id.get(item, {})) for item in evidence_ids]
         citations = list(row.get("citations") or [])
         verdict = str(claim.get("verdict") or "not_found")
@@ -48,7 +57,7 @@ def quality_for_report(report: dict[str, Any]) -> dict[str, Any]:
             verdict=verdict,
             confidence=float(claim.get("confidence") or 0),
             evidence_ids=evidence_ids,
-            source_ids=source_ids,
+            source_ids=lineage["support_representatives"],
             text_lengths=text_lengths,
         )
         claim_quality.append(
@@ -59,7 +68,8 @@ def quality_for_report(report: dict[str, Any]) -> dict[str, Any]:
                 "risk_level": claim.get("risk_level", "normal"),
                 "confidence": float(claim.get("confidence") or 0),
                 "citation_coverage": citation_coverage,
-                "source_diversity": len(set(source_ids)),
+                "source_diversity": lineage["support_count"],
+                "source_independence": lineage,
                 "evidence_strength": strength,
                 "evidence_ids": evidence_ids,
                 "source_ids": source_ids,
@@ -68,7 +78,7 @@ def quality_for_report(report: dict[str, Any]) -> dict[str, Any]:
                     verdict=verdict,
                     risk_level=str(claim.get("risk_level") or "normal"),
                     evidence_ids=evidence_ids,
-                    source_ids=source_ids,
+                    source_ids=lineage["support_representatives"],
                     text_lengths=text_lengths,
                     citations=citations,
                 ),

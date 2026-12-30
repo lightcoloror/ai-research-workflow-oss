@@ -560,12 +560,12 @@ def command_verify(args: argparse.Namespace, data_dir: Path) -> int:
     text = path.read_text(encoding="utf-8")
     claims = extract_atomic_claims(text)
     evidence = [_evidence_from_row(row) for row in dedupe_rows(read_jsonl(data_dir / "evidence.jsonl"))]
-    verified = verify_claims(claims, evidence)
+    sources = [_source_from_row(row) for row in dedupe_rows(read_jsonl(data_dir / "sources.jsonl"))]
+    verified = verify_claims(claims, evidence, sources=sources)
     revision_suggestions = [] if args.no_revisions else suggest_revisions(verified, evidence)
     append_jsonl(data_dir / "claims.jsonl", verified)
     sync_jsonl_to_sqlite_quietly(data_dir)
 
-    sources = [_source_from_row(row) for row in dedupe_rows(read_jsonl(data_dir / "sources.jsonl"))]
     claim_citations = claim_citations_from_claims(verified, evidence, sources)
     report = Report(
         topic=path.stem,

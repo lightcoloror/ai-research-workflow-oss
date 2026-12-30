@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from enum import StrEnum
 from typing import Any
 
+from .citation_guard import locate_quote_span
+
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
@@ -68,10 +70,23 @@ class Evidence:
     text_length: int = 0
     source_quote_type: str = ""
     evidence_url: str = ""
+    quote_context: str | None = None
+    context_truncated: bool = False
+    quote_span: dict[str, int] | None = None
+
+    def __post_init__(self) -> None:
+        # Freeze the original location at ingestion. A supplied pin must
+        # survive even if it is wrong so review can report the mismatch.
+        if isinstance(self.quote_span, dict):
+            self.quote_span = self.quote_span.copy()
+        elif self.quote_span is None and self.quote_context is not None and not self.context_truncated:
+            self.quote_span = locate_quote_span(self.quote_context, self.quote_or_paraphrase)
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["support_direction"] = str(self.support_direction)
+        if self.quote_span is None:
+            data.pop("quote_span")
         return data
 
 
@@ -84,6 +99,7 @@ class Claim:
     confidence: float = 0.0
     evidence_ids: list[str] = field(default_factory=list)
     id: str = ""
+    citation_conflicts: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)

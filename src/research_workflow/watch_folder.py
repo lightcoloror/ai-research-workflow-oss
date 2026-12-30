@@ -151,7 +151,8 @@ def _process_job(job: dict[str, Any], *, data_dir: Path, config: ResearchConfig,
         if not text:
             raise ValueError("verify job requires text")
         evidence = [Evidence(**item) for item in read_jsonl(data_dir / "evidence.jsonl")]
-        claims = verify_claims(extract_atomic_claims(text), evidence)
+        sources = read_jsonl(data_dir / "sources.jsonl")
+        claims = verify_claims(extract_atomic_claims(text), evidence, sources=sources)
         report_json = outbox / f"{job_id}.report.json"
         write_text(report_json, json.dumps({"claims": [claim.to_dict() for claim in claims]}, ensure_ascii=False, indent=2, sort_keys=True))
         status = {"job_id": job_id, "type": job_type, "status": "ok", "report_json": str(report_json), "created_outputs": [str(report_json)], "claim_count": len(claims)}

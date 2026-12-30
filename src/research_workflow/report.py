@@ -61,7 +61,7 @@ def report_to_markdown(report: Report) -> str:
             "",
             "## Evidence Policy",
             "",
-            "- High-risk claims require at least two independent source IDs before they can be marked supported.",
+            "- High-risk claims require at least two distinct supporting source families before they can be marked supported.",
             "- Unsupported claims remain not_found rather than being promoted from model prior knowledge.",
         ]
     )

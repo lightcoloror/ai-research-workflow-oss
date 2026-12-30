@@ -5,8 +5,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from .citation_guard import citation_binding_errors, citation_conflicts, citation_index
 from .pipeline import get_run
 from .quality import quality_for_report
+from .source_independence import assess_source_independence
 
 
 @dataclass(slots=True)
@@ -126,22 +128,29 @@ def _check_report_sections(record: dict, report: dict) -> AuditCheck:
 
 
 def _check_claim_evidence_links(report: dict) -> AuditCheck:
-    evidence_ids = {item.get("id") for item in report.get("evidence", []) if item.get("id")}
+    evidence, ambiguous = citation_index(report.get("evidence") or [])
+    conflicts: list[dict] = []
     broken: list[dict] = []
     unsupported_supported: list[str] = []
     for claim in report.get("claim_table", []) or []:
-        refs = list(claim.get("evidence_ids") or [])
-        missing_refs = [ref for ref in refs if ref not in evidence_ids]
+        refs = [str(ref) for ref in claim.get("evidence_ids") or []]
+        missing_refs = [ref for ref in refs if ref not in evidence]
         if missing_refs:
             broken.append({"claim": claim.get("id") or claim.get("text"), "missing_evidence": missing_refs})
         if claim.get("verdict") == "supported" and not refs:
             unsupported_supported.append(str(claim.get("text") or claim.get("id")))
-    if broken or unsupported_supported:
+        if claim.get("verdict") == "supported":
+            issues = citation_conflicts(
+                claim.get("text"), (evidence[ref] for ref in refs if ref in evidence), ambiguous_ids=ambiguous,
+            )
+            if issues:
+                conflicts.append({"claim_id": claim.get("id"), "evidence": issues})
+    if broken or unsupported_supported or conflicts:
         return AuditCheck(
             "claim_evidence_links",
             "error",
-            "Claim evidence references are incomplete.",
-            {"broken": broken, "supported_without_evidence": unsupported_supported},
+            "Claim evidence references are incomplete or require citation review.",
+            {"broken": broken, "supported_without_evidence": unsupported_supported, "citation_conflicts": conflicts},
         )
     return AuditCheck("claim_evidence_links", "ok", "Claim evidence references resolve.")
 
@@ -151,7 +160,8 @@ def _check_claim_citations(report: dict) -> AuditCheck:
     citation_rows = report.get("claim_citations", []) or []
     if claims and not citation_rows:
         return AuditCheck("claim_citations", "error", "Report has claims but no claim_citations table.")
-    evidence_ids = {item.get("id") for item in report.get("evidence", []) or [] if item.get("id")}
+    evidence, _ = citation_index(report.get("evidence") or [])
+    _, ambiguous_rows = citation_index(citation_rows, ("claim_id", "claim", "text"))
     source_ids = {item.get("id") for item in report.get("sources", []) or [] if item.get("id")}
     claims_by_id = {claim.get("id"): claim for claim in claims if claim.get("id")}
     claims_by_text = {claim.get("text"): claim for claim in claims if claim.get("text")}
@@ -162,7 +172,14 @@ def _check_claim_citations(report: dict) -> AuditCheck:
         if not claim:
             broken.append({"claim_id": row.get("claim_id"), "claim": row.get("claim"), "reason": "claim not found"})
             continue
-        missing_evidence = [ref for ref in row.get("evidence_ids", []) or [] if ref not in evidence_ids]
+        if claim.get("verdict") == "supported":
+            refs = row.get("evidence_ids") or []
+            errors = citation_binding_errors(claim, row, (evidence[str(ref)] for ref in refs if str(ref) in evidence))
+            if str(row.get("claim_id") or row.get("claim")) in ambiguous_rows:
+                errors.append("ambiguous_citation_row")
+            if errors:
+                broken.append({"claim_id": claim.get("id"), "reasons": errors})
+        missing_evidence = [ref for ref in row.get("evidence_ids", []) or [] if str(ref) not in evidence]
         missing_sources = [ref for ref in row.get("source_ids", []) or [] if ref not in source_ids]
         if missing_evidence or missing_sources:
             broken.append(
@@ -185,30 +202,38 @@ def _check_claim_citations(report: dict) -> AuditCheck:
 
 
 def _check_evidence_source_links(report: dict) -> AuditCheck:
-    source_ids = {item.get("id") for item in report.get("sources", []) if item.get("id")}
+    sources, ambiguous = citation_index(report.get("sources") or [])
     broken = [
         {"evidence": item.get("id"), "source_id": item.get("source_id")}
         for item in report.get("evidence", []) or []
-        if item.get("source_id") not in source_ids
+        if str(item.get("source_id")) not in sources or str(item.get("source_id")) in ambiguous
     ]
     if broken:
-        return AuditCheck("evidence_source_links", "error", "Evidence records reference missing sources.", {"broken": broken})
+        return AuditCheck("evidence_source_links", "error", "Evidence records reference missing or ambiguous sources.", {"broken": broken})
     return AuditCheck("evidence_source_links", "ok", "Evidence source references resolve.")
 
 
 def _check_high_risk_policy(report: dict) -> AuditCheck:
-    evidence_by_id = {item.get("id"): item for item in report.get("evidence", []) or []}
+    evidence_by_id, ambiguous = citation_index(report.get("evidence") or [])
+    sources, ambiguous_sources = citation_index(report.get("sources") or [])
+    for sid in ambiguous_sources:
+        sources.pop(sid)
     violations: list[dict] = []
     for claim in report.get("claim_table", []) or []:
         if claim.get("risk_level") != "high" or claim.get("verdict") != "supported":
             continue
-        source_ids = {
-            evidence_by_id.get(ref, {}).get("source_id")
-            for ref in claim.get("evidence_ids", []) or []
-            if evidence_by_id.get(ref, {}).get("source_id")
-        }
-        if len(source_ids) < 2:
-            violations.append({"claim": claim.get("id") or claim.get("text"), "source_count": len(source_ids)})
+        refs = dict.fromkeys(str(ref) for ref in claim.get("evidence_ids") or [])
+        lineage = assess_source_independence(
+            (evidence_by_id[ref] for ref in refs if ref in evidence_by_id and ref not in ambiguous
+             and (evidence_by_id[ref].get("support_direction") or evidence_by_id[ref].get("direction"))),
+            sources, claim=str(claim.get("text") or ""),
+        )
+        if lineage["support_count"] < 2:
+            violations.append({
+                "claim": claim.get("id") or claim.get("text"),
+                "source_count": lineage["support_count"],
+                "source_independence": lineage,
+            })
     if violations:
         return AuditCheck("high_risk_policy", "error", "Supported high-risk claims need at least two independent sources.", {"violations": violations})
     return AuditCheck("high_risk_policy", "ok", "High-risk supported claims satisfy the independent-source rule.")

@@ -7,7 +7,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from .citation_guard import citation_conflicts, context_is_truncated
 from .quality import quality_for_report
+from .source_independence import assess_source_independence
 
 
 READINESS_STATES = ("ready", "candidate", "insufficient", "contradicted")
@@ -188,7 +190,10 @@ def _quality_report(
             {
                 "id": item.get("id", ""),
                 "source_id": item.get("source_id", ""),
-                "quote_or_paraphrase": item.get("quote_or_paraphrase") or item.get("text") or "",
+                "quote_or_paraphrase": item.get("quote_or_paraphrase") or item.get("quote") or item.get("text") or "",
+                "quote_context": item.get("quote_context"),
+                "quote_span": item.get("quote_span"),
+                "context_truncated": context_is_truncated(item),
                 "support_direction": item.get("direction") or item.get("support_direction") or "not_found",
                 "confidence": item.get("confidence", 0.8),
             }
@@ -256,13 +261,23 @@ def _evaluate_claim(
     else:
         status = "unsupported"
     source_ids = _dedupe(str(item.get("source_id") or "") for item in support)
-    independence = _dedupe(_source_identity(source_by_id.get(source_id, {}), source_id) for source_id in source_ids)
+    lineage = assess_source_independence(evidence, source_by_id, claim=str(claim.get("text") or ""))
+    # Keep the benchmark's existing publisher constraint on top of provenance.
+    independence = _dedupe(
+        _source_identity(source_by_id[source_id], source_id)
+        for source_id in lineage["support_representatives"]
+    )
     cited = [item for item in support if str(item.get("citation") or "").strip()]
     citation_support = "complete" if support and len(cited) == len(support) else "partial" if cited else "none"
     freshness, freshness_issues = _freshness(claim, support, source_by_id, as_of)
     missing_sources = [source_id for source_id in source_ids if source_id not in source_by_id]
     missing_urls = [source_id for source_id in source_ids if not str(source_by_id.get(source_id, {}).get("url") or "").strip()]
     issues = []
+    conflicts = citation_conflicts(claim.get("text"), support)
+    if conflicts:
+        issues.append("citation_review_required")
+        if status == "supported":
+            status = "partial"
     if not support:
         issues.append("no_supporting_evidence")
     if support and citation_support != "complete":
@@ -285,6 +300,7 @@ def _evaluate_claim(
         "claim": str(claim.get("text") or ""),
         "risk_level": str(claim.get("risk_level") or "normal"),
         "source_identities": independence,
+        "source_independence": lineage,
         "status": status,
         "contradicting_source_ids": _dedupe(str(item.get("source_id") or "") for item in contradict),
         "supporting_evidence_ids": [str(item.get("id") or "") for item in support],
@@ -295,6 +311,7 @@ def _evaluate_claim(
         "freshness": freshness,
         "evidence_strength": (quality_by_claim.get(claim_id) or {}).get("evidence_strength", "weak"),
         "issues": _dedupe(issues),
+        "citation_conflicts": conflicts,
     }
 
 
@@ -375,7 +392,10 @@ def _answer_packet(
     used_evidence: list[str] = []
     for item in claims:
         allowed = item["status"] in {"supported", "partial"} and not any(
-            issue in item["issues"] for issue in {"missing_source_record", "missing_source_url", "stale_evidence", "unresolved_source_conflict"}
+            issue in item["issues"] for issue in {
+                "missing_source_record", "missing_source_url", "stale_evidence",
+                "unresolved_source_conflict", "citation_review_required",
+            }
         )
         row = {
             "claim_id": item["claim_id"],

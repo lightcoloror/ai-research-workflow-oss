@@ -7,6 +7,8 @@ from typing import Callable
 
 from .claim_deepen import ClaimDeepenAttempt, deepen_uncertain_claims
 from .academic_reference_check import check_academic_references
+from .citation_guard import context_is_truncated
+from .source_independence import origin_metadata
 from .evidence import extract_evidence_from_sources, source_from_url
 from .external_adapters import normalize_external_payload
 from .factcheck import extract_atomic_claims, verify_claims
@@ -214,7 +216,7 @@ def run_research_pipeline(
     external_verify_text = "\n".join(text for text in external_texts if text.strip()).strip()
     verify_text = text_to_verify.strip() or external_verify_text or synthesize_claim_text(plan.topic, verification_evidence) or draft
     claims = extract_atomic_claims(verify_text)
-    verified = verify_claims(claims, verification_evidence)
+    verified = verify_claims(claims, verification_evidence, sources=verification_sources)
     claim_deepen_attempts: list[ClaimDeepenAttempt] = []
     if claim_deepen_rounds > 0 and verified:
         deepen_result = deepen_uncertain_claims(
@@ -392,8 +394,10 @@ def manual_evidence_records(items: list[dict]) -> tuple[list[Source], list[Evide
     sources: list[Source] = []
     evidence: list[Evidence] = []
     for item in items:
-        text = str(item.get("text", "")).strip()
-        if not text:
+        text = str(item.get("text", ""))
+        if item.get("quote_context") is None:
+            text = text.strip()
+        if not text.strip():
             continue
         url = str(item.get("url", "")).strip()
         source = source_from_url(
@@ -414,12 +418,16 @@ def manual_evidence_records(items: list[dict]) -> tuple[list[Source], list[Evide
             search_purposes=["user supplied evidence"],
             search_stages=["manual_evidence"],
         )
+        source.provider_metadata.update(origin_metadata(item))
         sources.append(source)
         evidence.append(
             Evidence(
                 id=stable_id(source.id, text, prefix="ev_"),
                 source_id=source.id,
                 quote_or_paraphrase=text,
+                quote_context=item.get("quote_context"),
+                quote_span=item.get("quote_span"),
+                context_truncated=context_is_truncated(item),
                 claim_relevance=str(item.get("claim_relevance", "manual evidence note")),
                 support_direction=Verdict.PARTIAL,
                 confidence=float(item.get("confidence", 0.75)),
@@ -457,6 +465,8 @@ def _merge_source_metadata(target: Source, incoming: Source) -> None:
         target.published_at = incoming.published_at
     if incoming.search_engine and incoming.search_engine not in target.search_engine.split("+"):
         target.search_engine = "+".join([item for item in [target.search_engine, incoming.search_engine] if item])
+    for key, value in origin_metadata(incoming.provider_metadata).items():
+        target.provider_metadata.setdefault(key, value)
     target.search_queries = _merge_labels(target.search_queries, incoming.search_queries)
     target.search_buckets = _merge_labels(target.search_buckets, incoming.search_buckets)
     target.search_purposes = _merge_labels(target.search_purposes, incoming.search_purposes)

@@ -430,7 +430,7 @@ class ResearchWebApp:
         claims = extract_atomic_claims(text)
         evidence = [_evidence_from_row(row) for row in dedupe_rows(read_jsonl(self.data_dir / "evidence.jsonl"))]
         sources = [_source_from_row(row) for row in dedupe_rows(read_jsonl(self.data_dir / "sources.jsonl"))]
-        verified = verify_claims(claims, evidence)
+        verified = verify_claims(claims, evidence, sources=sources)
         claim_citations = claim_citations_from_claims(verified, evidence, sources)
         revision_suggestions = suggest_revisions(verified, evidence) if bool(payload.get("suggest_revisions", True)) else []
         append_jsonl(self.data_dir / "claims.jsonl", verified)

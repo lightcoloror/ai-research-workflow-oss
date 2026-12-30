@@ -52,7 +52,7 @@ def verify_claims(claims: list[dict], evidence_policy: dict | None = None) -> li
     evidence_policy = evidence_policy or {}
     evidence = [Evidence(**item) for item in evidence_policy.get("evidence", [])]
     claim_objects = [Claim(**item) for item in claims]
-    return [claim.to_dict() for claim in _verify_claims(claim_objects, evidence)]
+    return [claim.to_dict() for claim in _verify_claims(claim_objects, evidence, sources=evidence_policy.get("sources"))]
 
 
 def verify_with_longtracer(response: str, sources: list[dict], evidence: list[dict] | None = None, threshold: float = 0.5) -> dict:
@@ -281,7 +281,8 @@ def research_verify(text_or_run_id: str, data_dir: str = "", config_path: str = 
         text = str(record.get("report_markdown") or record.get("report_json") or "")
     claims = _extract_atomic_claims(text)
     evidence = [Evidence(**item) for item in _dedupe_run_rows(actual_data_dir, "evidence.jsonl")]
-    verified = _verify_claims(claims, evidence)
+    sources = _dedupe_run_rows(actual_data_dir, "sources.jsonl")
+    verified = _verify_claims(claims, evidence, sources=sources)
     revision_suggestions = suggest_revisions(verified, evidence)
     if verified:
         append_jsonl(actual_data_dir / "claims.jsonl", verified)

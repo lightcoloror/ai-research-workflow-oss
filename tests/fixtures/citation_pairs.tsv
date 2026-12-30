@@ -1,0 +1,101 @@
+quote	faithful	polarity	condition	quantity	subject
+雨后，北桥水位上升十二厘米。	雨后北桥水位上升12厘米。	雨后北桥水位下降12厘米。	晴天北桥水位上升12厘米。	雨后北桥水位上升20厘米。	雨后南桥水位上升12厘米。
+冬季，白塔每晚点灯两次。	冬季白塔每晚点灯2次。	冬季白塔并非每晚点灯2次。	白塔每晚点灯2次。	冬季白塔每晚点灯5次。	冬季红塔每晚点灯2次。
+繁殖期禁止游客在东滩停留超过十分钟。	繁殖期禁止游客在东滩停留超过10分钟。	繁殖期允许游客在东滩停留超过10分钟。	禁止游客在东滩停留超过10分钟。	繁殖期禁止游客在东滩停留超过30分钟。	繁殖期禁止巡护员在东滩停留超过10分钟。
+入汛后，南湖浮标每周检查三次。	入汛后南湖浮标每周检查3次。	入汛后南湖浮标并不每周检查3次。	入汛前南湖浮标每周检查3次。	入汛后南湖浮标每周检查6次。	入汛后北湖浮标每周检查3次。
+雾天由两名船员轮流值守西湾。	雾天由2名船员轮流值守西湾。	雾天不由2名船员轮流值守西湾。	雨天由2名船员轮流值守西湾。	雾天由8名船员轮流值守西湾。	雾天由2名游客轮流值守西湾。
+东站仅在周末增开４班列车。	东站只在周末增开4班列车。	东站周末未增开4班列车。	东站每天增开4班列车。	东站只在周末增开14班列车。	西站只在周末增开4班列车。
+工作日，甲馆开放时间延长一小时。	工作日甲馆开放时间延长1小时。	工作日甲馆开放时间缩短1小时。	节假日甲馆开放时间延长1小时。	工作日甲馆开放时间延长3小时。	工作日乙馆开放时间延长1小时。
+夜间，旧码头照度降低了15%。	夜间旧码头照度下降了15%。	夜间旧码头照度上升了15%。	白天旧码头照度下降了15%。	夜间旧码头照度下降了51%。	夜间新码头照度下降了15%。
+平日，甲线候车时间缩短了2.5分钟。	平日甲线候车时间缩短了2.50分钟。	平日甲线候车时间延长了2.5分钟。	周末甲线候车时间缩短了2.5分钟。	平日甲线候车时间缩短了25分钟。	平日乙线候车时间缩短了2.5分钟。
+北岸书屋在寒假免费提供一百张座位。	北岸书屋在寒假免费提供100张座位。	北岸书屋在寒假不免费提供100张座位。	北岸书屋全年免费提供100张座位。	北岸书屋在寒假免费提供1000张座位。	南岸书屋在寒假免费提供100张座位。
+修缮期间，方厅每天限流八十人。	修缮期间方厅每天限流80人。	修缮期间方厅没有每天限流80人。	修缮结束后方厅每天限流80人。	修缮期间方厅每天限流800人。	修缮期间圆厅每天限流80人。
+退潮时，沙洲露出面积增加了0.8公顷。	退潮时沙洲露出面积增长了0.8公顷。	退潮时沙洲露出面积减少了0.8公顷。	涨潮时沙洲露出面积增长了0.8公顷。	退潮时沙洲露出面积增长了8公顷。	退潮时礁石露出面积增长了0.8公顷。
+南楼在试用期内允许借阅三本书。	南楼在试用期内准许借阅3本书。	南楼在试用期内禁止借阅3本书。	南楼允许借阅3本书。	南楼在试用期内允许借阅9本书。	北楼在试用期内允许借阅3本书。
+春季，红队在河滩栽种了三百棵树。	春季红队在河滩栽种了300棵树。	春季红队未在河滩栽种300棵树。	秋季红队在河滩栽种了300棵树。	春季红队在河滩栽种了3000棵树。	春季蓝队在河滩栽种了300棵树。
+试点期间，乙区回收率提高了4个百分点。	试点期间乙区回收率上升了4个百分点。	试点期间乙区回收率下降了4个百分点。	试点前乙区回收率上升了4个百分点。	试点期间乙区回收率上升了40个百分点。	试点期间甲区回收率上升了4个百分点。
+枯水期，青溪流量下降百分之八。	枯水期青溪流量下降8%。	枯水期青溪流量上升8%。	丰水期青溪流量下降8%。	枯水期青溪流量下降80%。	枯水期石溪流量下降8%。
+展览期间，东门每小时接待1,200人。	展览期间东门每小时接待1200人。	展览期间东门并未每小时接待1200人。	东门每小时接待1200人。	展览期间东门每小时接待12000人。	展览期间西门每小时接待1200人。
+仅在晴天，观景台开放六小时。	只在晴天，观景台开放6小时。	晴天观景台关闭6小时。	无论天气，观景台开放6小时。	只在晴天观景台开放16小时。	只在晴天瞭望塔开放6小时。
+每逢集市，环线车票价下调了0.5元。	每逢集市环线车票价降低了0.5元。	每逢集市环线车票价上调了0.5元。	平时环线车票价降低了0.5元。	每逢集市环线车票价降低了5元。	每逢集市专线车票价降低了0.5元。
+小雨时，紫园浇水次数减少两次。	小雨时紫园浇水次数减少2次。	小雨时紫园浇水次数增加2次。	晴朗时紫园浇水次数减少2次。	小雨时紫园浇水次数减少12次。	小雨时绿园浇水次数减少2次。
+凭预约单，甲馆每人最多借5本书。	凭预约单，甲馆每人至多借5本书。	凭预约单，甲馆每人至少借5本书。	无需预约，甲馆每人至多借5本书。	凭预约单，甲馆每人至多借15本书。	凭预约单，乙馆每人至多借5本书。
+低温下，赤松种子发芽率不低于60%。	低温下赤松种子发芽率至少为60%。	低温下赤松种子发芽率低于60%。	高温下赤松种子发芽率至少为60%。	低温下赤松种子发芽率至少为90%。	低温下油松种子发芽率至少为60%。
+周一，邮局收件量不超过四百件。	周一，邮局收件量至多400件。	周一，邮局收件量超过400件。	每天邮局收件量至多400件。	周一，邮局收件量至多4000件。	周一，驿站收件量至多400件。
+大风时，北索道停运3小时。	大风时北索道停运3小时。	大风时北索道运行3小时。	无风时北索道停运3小时。	大风时北索道停运13小时。	大风时南索道停运3小时。
+演练期间，巡逻车未完成2次巡查。	演练期间巡逻车没有完成2次巡查。	演练期间巡逻车完成2次巡查。	演练结束后巡逻车没有完成2次巡查。	演练期间巡逻车没有完成12次巡查。	演练期间运货车没有完成2次巡查。
+在封闭测试中，新版未通过7项检查。	在封闭测试中，新版未通过7项检查。	在封闭测试中，新版通过7项检查。	在公开测试中，新版未通过7项检查。	在封闭测试中，新版未通过17项检查。	在封闭测试中，旧版未通过7项检查。
+仅限会员，蓝屋提供2个免费名额。	仅限会员，蓝屋提供两个免费名额。	仅限会员，蓝屋不提供2个免费名额。	面向所有人，蓝屋提供2个免费名额。	仅限会员，蓝屋提供20个免费名额。	仅限会员，橙屋提供2个免费名额。
+如果提前登记，木工坊可容纳18人。	如果提前登记，木工坊可以容纳18人。	如果提前登记，木工坊不能容纳18人。	即使不登记，木工坊也可容纳18人。	如果提前登记，木工坊可容纳180人。	如果提前登记，陶艺坊可容纳18人。
+只有完成培训，志愿者才可领取两张通行证。	只有完成培训，志愿者才可领取2张通行证。	只有完成培训，志愿者才不可领取2张通行证。	志愿者可领取2张通行证。	只有完成培训，志愿者才可领取12张通行证。	只有完成培训，观众才可领取2张通行证。
+除周日外，西亭每日开放9小时。	除周日外，西亭每天开放9小时。	除周日外，西亭每天关闭9小时。	西亭每天开放9小时。	除周日外，西亭每天开放19小时。	除周日外，东亭每天开放9小时。
+面向新生，校车仅开放30个座位。	面向新生，校车只开放30个座位。	面向新生，校车不开放30个座位。	面向全校，校车仅开放30个座位。	面向新生，校车仅开放300个座位。	面向新生，班车仅开放30个座位。
+若水位超标，东闸必须关闭5分钟。	若水位超标，东闸必须关闭5分钟。	若水位超标，东闸必须开启5分钟。	若水位正常，东闸必须关闭5分钟。	若水位超标，东闸必须关闭50分钟。	若水位超标，西闸必须关闭5分钟。
+供电中断时，备用泵可以维持运行45分钟。	供电中断时备用泵可维持运行45分钟。	供电中断时备用泵不能维持运行45分钟。	供电正常时备用泵可维持运行45分钟。	供电中断时备用泵可维持运行450分钟。	供电中断时主泵可维持运行45分钟。
+首轮抽样中，甲批次并非全部10件合格。	首轮抽样中甲批次并非全部10件合格。	首轮抽样中甲批次全部10件合格。	复检中甲批次并非全部10件合格。	首轮抽样中甲批次并非全部100件合格。	首轮抽样中乙批次并非全部10件合格。
+在本次调查中，仅有12%的读者选择电子版。	本次调查中只有12%的读者选择电子版。	本次调查中12%的读者不选择电子版。	所有调查中仅有12%的读者选择电子版。	本次调查中仅有72%的读者选择电子版。	本次调查中仅有12%的作者选择电子版。
+旺季，外港每日靠泊量少于25艘。	旺季外港每日靠泊量少于25艘。	旺季外港每日靠泊量不少于25艘。	淡季外港每日靠泊量少于25艘。	旺季外港每日靠泊量少于250艘。	旺季内港每日靠泊量少于25艘。
+禁渔期，河口禁止使用长度超过5米的渔网。	禁渔期河口严禁使用长度超过5米的渔网。	禁渔期河口允许使用长度超过5米的渔网。	河口禁止使用长度超过5米的渔网。	禁渔期河口禁止使用长度超过50米的渔网。	禁渔期湖心禁止使用长度超过5米的渔网。
+仅对团体，景区免收每人十元的服务费。	仅对团体，景区免收每人10元的服务费。	仅对团体，景区收取每人10元的服务费。	对所有人，景区免收每人10元的服务费。	仅对团体，景区免收每人100元的服务费。	仅对团体，剧院免收每人10元的服务费。
+试运行期间，丙站没有发生超过3次的延误。	试运行期间丙站未发生超过3次的延误。	试运行期间丙站发生超过3次的延误。	正式运行期间丙站未发生超过3次的延误。	试运行期间丙站未发生超过30次的延误。	试运行期间丁站未发生超过3次的延误。
+在无负载状态下，模块甲能连续工作八小时。	在无负载状态下模块甲能连续工作8小时。	在无负载状态下模块甲不能连续工作8小时。	在满负载状态下模块甲能连续工作8小时。	在无负载状态下模块甲能连续工作18小时。	在无负载状态下模块乙能连续工作8小时。
+日程已经公布。周五，青馆开放7小时。	周五，青馆开放7小时。	周五，青馆关闭7小时。	青馆每日开放7小时。	周五，青馆开放17小时。	周五，黄馆开放7小时。
+北坡仍在施工。入冬后，南坡有15条步道开放。	入冬后，南坡有15条步道开放。	入冬后，南坡有15条步道关闭。	入夏后，南坡有15条步道开放。	入冬后，南坡有51条步道开放。	入冬后，北坡有15条步道开放。
+晨间，乙船搭载20人，甲船只搭载8人。	晨间乙船搭载20人。	晨间乙船未搭载20人。	夜间乙船搭载20人。	晨间乙船搭载28人。	晨间甲船搭载20人。
+复赛时，甲队获得12分，乙队获得9分。	复赛时乙队获得9分。	复赛时乙队未获得9分。	初赛时乙队获得9分。	复赛时乙队获得12分。	复赛时甲队获得9分。
+汛期，东堤允许通行2辆车，西堤禁止通行。	汛期东堤允许通行2辆车。	汛期东堤禁止通行2辆车。	旱季东堤允许通行2辆车。	汛期东堤允许通行20辆车。	汛期西堤允许通行2辆车。
+夜班时，红灯亮六秒，绿灯亮九秒。	夜班时绿灯亮9秒。	夜班时绿灯未亮9秒。	白班时绿灯亮9秒。	夜班时绿灯亮19秒。	夜班时红灯亮9秒。
+预算已通过。改造后，甲园新增50个车位。乙园仍在规划中。	改造后甲园新增50个车位。	改造后甲园未新增50个车位。	改造前甲园新增50个车位。	改造后甲园新增500个车位。	改造后乙园新增50个车位。
+试点中，车间甲的产量增加8%，车间乙的产量减少8%。	试点中车间乙的产量下降8%。	试点中车间乙的产量增长8%。	试点后车间乙的产量下降8%。	试点中车间乙的产量下降18%。	试点中车间甲的产量下降8%。
+周末，快线停靠3站，慢线停靠7站。	周末快线停靠3站。	周末快线不停靠3站。	工作日快线停靠3站。	周末快线停靠7站。	周末慢线停靠3站。
+晨雾散去后，渡轮恢复2班。夜航尚未恢复。	晨雾散去后，渡轮恢复2班。	晨雾散去后，渡轮未恢复2班。	晨雾散去前，渡轮恢复2班。	晨雾散去后，渡轮恢复12班。	晨雾散去后，夜航恢复2班。
+北馆有40个座位，但仅在周六开放。	北馆有40个座位，但仅在周六开放。	北馆有40个座位，但周六不开放。	北馆有40个座位，每天开放。	北馆有400个座位，但仅在周六开放。	南馆有40个座位，但仅在周六开放。
+平日单程车票为6元，节假日除外。	平日单程车票为6元，节假日除外。	平日单程车票并非6元，节假日除外。	节假日单程车票为6元。	平日单程车票为16元，节假日除外。	平日往返车票为6元，节假日除外。
+风车每小时发电32度。该数据仅适用于强风条件。	风车每小时发电32度，仅适用于强风条件。	风车每小时不能发电32度，仅适用于强风条件。	风车每小时发电32度。	风车每小时发电320度，仅适用于强风条件。	水车每小时发电32度，仅适用于强风条件。
+在安静环境中，甲组识别率达到94%。结果未覆盖嘈杂环境。	在安静环境中甲组识别率达到94%。	在安静环境中甲组识别率未达到94%。	在嘈杂环境中甲组识别率达到94%。	在安静环境中甲组识别率达到99%。	在安静环境中乙组识别率达到94%。
+周二，北库发给南库18箱零件。	周二北库发给南库18箱零件。	周二北库未发给南库18箱零件。	周三北库发给南库18箱零件。	周二北库发给南库81箱零件。	周二南库发给北库18箱零件。
+闭馆前，周宁交给林青三把钥匙。	闭馆前周宁交给林青3把钥匙。	闭馆前周宁没有交给林青3把钥匙。	闭馆后周宁交给林青3把钥匙。	闭馆前周宁交给林青13把钥匙。	闭馆前林青交给周宁3把钥匙。
+活动当天，松社向竹社赠送了20册画集。	活动当天松社向竹社赠送了20册画集。	活动当天松社未向竹社赠送20册画集。	活动次日松社向竹社赠送了20册画集。	活动当天松社向竹社赠送了200册画集。	活动当天竹社向松社赠送了20册画集。
+在小样本中，绿组用时比蓝组少了4秒。	在小样本中绿组用时比蓝组少了4秒。	在小样本中绿组用时比蓝组多了4秒。	在全体样本中绿组用时比蓝组少了4秒。	在小样本中绿组用时比蓝组少了40秒。	在小样本中蓝组用时比绿组少了4秒。
+旺季，普通舱比加急舱便宜22元。	旺季普通舱比加急舱便宜22元。	旺季普通舱比加急舱贵22元。	淡季普通舱比加急舱便宜22元。	旺季普通舱比加急舱便宜220元。	旺季加急舱比普通舱便宜22元。
+加热时，甲片比乙片多伸长0.3毫米。	加热时甲片比乙片多伸长0.3毫米。	加热时甲片比乙片少伸长0.3毫米。	冷却时甲片比乙片多伸长0.3毫米。	加热时甲片比乙片多伸长3毫米。	加热时乙片比甲片多伸长0.3毫米。
+如果连续晴天，山谷站每日记录16次。	山谷站如果连续晴天，每日记录16次。	如果连续晴天，山谷站每日不记录16次。	如果连续阴天，山谷站每日记录16次。	如果连续晴天，山谷站每日记录160次。	如果连续晴天，山顶站每日记录16次。
+甲园在节日期间只接待预订的60名参观者。	节日期间，甲园只接待预订的60名参观者。	节日期间，甲园不接待预订的60名参观者。	节日期间，甲园接待任意60名参观者。	节日期间，甲园只接待预订的600名参观者。	节日期间，乙园只接待预订的60名参观者。
+春季，旧街商户的客流量增长10%至15%。	春季旧街商户的客流量上升10%至15%。	春季旧街商户的客流量下降10%至15%。	全年旧街商户的客流量上升10%至15%。	春季旧街商户的客流量上升10%至55%。	春季新街商户的客流量上升10%至15%。
+在这批样本中，白纸吸水量为每张2至4克。	这批样本中白纸吸水量为每张2至4克。	这批样本中白纸吸水量并非每张2至4克。	所有样本中白纸吸水量为每张2至4克。	这批样本中白纸吸水量为每张2至40克。	这批样本中黄纸吸水量为每张2至4克。
+初步估算，西湖步道全长约3.2公里。	初步估算西湖步道全长约3.2公里。	初步估算西湖步道全长并非约3.2公里。	实测西湖步道全长恰好3.2公里。	初步估算西湖步道全长约32公里。	初步估算东湖步道全长约3.2公里。
+在模拟赛中，雨燕队领先猎鹰队0.04秒。	在模拟赛中雨燕队领先猎鹰队0.04秒。	在模拟赛中雨燕队落后猎鹰队0.04秒。	在正式赛中雨燕队领先猎鹰队0.04秒。	在模拟赛中雨燕队领先猎鹰队0.4秒。	在模拟赛中猎鹰队领先雨燕队0.04秒。
+若南门关闭，访客须绕行1.5公里。	若南门关闭，访客须绕行1.5公里。	若南门关闭，访客无需绕行1.5公里。	若南门开放，访客须绕行1.5公里。	若南门关闭，访客须绕行15公里。	若南门关闭，员工须绕行1.5公里。
+在晴朗的清晨，甲站记录到气温为−3℃。	在晴朗的清晨，甲站记录到气温为-3℃。	在晴朗的清晨，甲站记录到气温为+3℃。	在阴雨的清晨，甲站记录到气温为-3℃。	在晴朗的清晨，甲站记录到气温为-30℃。	在晴朗的清晨，乙站记录到气温为-3℃。
+对照组在试验结束时减少了2.4千克。	试验结束时对照组减少了2.4千克。	试验结束时对照组增加了2.4千克。	试验开始时对照组减少了2.4千克。	试验结束时对照组减少了24千克。	试验结束时实验组减少了2.4千克。
+周末，松园的使用率由20%升至30%。	周末松园的使用率由20%升至30%。	周末松园的使用率由30%降至20%。	工作日松园的使用率由20%升至30%。	周末松园的使用率由20%升至80%。	周末竹园的使用率由20%升至30%。
+训练后，蓝组正确率从85%降到80%。	训练后蓝组正确率从85%降到80%。	训练后蓝组正确率从80%升到85%。	训练前蓝组正确率从85%降到80%。	训练后蓝组正确率从95%降到80%。	训练后红组正确率从85%降到80%。
+东方馆准许持证人员在夜间进入2次。	东方馆允许持证人员在夜间进入2次。	东方馆禁止持证人员在夜间进入2次。	东方馆允许无证人员在夜间进入2次。	东方馆允许持证人员在夜间进入12次。	西方馆允许持证人员在夜间进入2次。
+只有当河道结冰时，南渡口才暂停夜航7天。	只有当河道结冰时南渡口才暂停夜航7天。	只有当河道结冰时南渡口才恢复夜航7天。	南渡口暂停夜航7天。	只有当河道结冰时南渡口才暂停夜航70天。	只有当河道结冰时北渡口才暂停夜航7天。
+仅测试机支持同时连接8台设备。	只有测试机支持同时连接8台设备。	测试机不支持同时连接8台设备。	所有机型支持同时连接8台设备。	只有测试机支持同时连接80台设备。	只有生产机支持同时连接8台设备。
+售票处尚未确认暑期加开5场演出。	售票处还未确认暑期加开5场演出。	售票处已确认暑期加开5场演出。	售票处尚未确认寒假加开5场演出。	售票处尚未确认暑期加开50场演出。	剧团尚未确认暑期加开5场演出。
+在逆风中，帆船甲航速不到6节。	在逆风中帆船甲航速低于6节。	在逆风中帆船甲航速高于6节。	在顺风中帆船甲航速低于6节。	在逆风中帆船甲航速低于16节。	在逆风中帆船乙航速低于6节。
+降雨后，山泉浊度高于9个单位。	降雨后山泉浊度超过9个单位。	降雨后山泉浊度不超过9个单位。	降雨前山泉浊度超过9个单位。	降雨后山泉浊度超过90个单位。	降雨后井水浊度超过9个单位。
+夏季，西巷最多允许同时摆放12张桌子。	夏季西巷至多允许同时摆放12张桌子。	夏季西巷禁止同时摆放12张桌子。	冬季西巷至多允许同时摆放12张桌子。	夏季西巷至多允许同时摆放120张桌子。	夏季东巷至多允许同时摆放12张桌子。
+限本校学生，阅读室可以预约90分钟。	限本校学生，阅读室可预约90分钟。	限本校学生，阅读室不可预约90分钟。	面向公众，阅读室可预约90分钟。	限本校学生，阅读室可预约900分钟。	限本校学生，研讨室可预约90分钟。
+仅在低速模式下，设备丙的续航可能增加20%。	仅在低速模式下，设备丙的续航可能增长20%。	仅在低速模式下，设备丙的续航可能降低20%。	在所有模式下，设备丙的续航必然增长20%。	仅在低速模式下，设备丙的续航可能增长80%。	仅在低速模式下，设备丁的续航可能增长20%。
+At night, Beacon Hill allows 12 visitors.	Beacon Hill allows 12 visitors at night.	At night Beacon Hill bans 12 visitors.	By day Beacon Hill allows 12 visitors.	At night Beacon Hill allows 120 visitors.	At night Signal Hill allows 12 visitors.
+During the trial, Alder recorded 14 errors.	During the trial Alder recorded 14 errors.	During the trial Alder did not record 14 errors.	After the trial Alder recorded 14 errors.	During the trial Alder recorded 41 errors.	During the trial Birch recorded 14 errors.
+North Pier admits up to 45 guests on Sundays.	North Pier admits at most 45 guests on Sundays.	North Pier admits at least 45 guests on Sundays.	North Pier admits at most 45 guests daily.	North Pier admits at most 450 guests on Sundays.	South Pier admits at most 45 guests on Sundays.
+In dry weather, the western tank lost 3.5 liters.	The western tank lost 3.5 liters in dry weather.	In dry weather the western tank gained 3.5 liters.	In wet weather the western tank lost 3.5 liters.	In dry weather the western tank lost 35 liters.	In dry weather the eastern tank lost 3.5 liters.
+Haven provides 6 beds only for residents.	Haven provides 6 beds only for residents.	Haven does not provide 6 beds for residents.	Haven provides 6 beds for everyone.	Haven provides 60 beds only for residents.	Harbor provides 6 beds only for residents.
+If the gate opens, Iris can send 5 carts.	Iris can send 5 carts if the gate opens.	If the gate opens Iris cannot send 5 carts.	If the gate closes Iris can send 5 carts.	If the gate opens Iris can send 50 carts.	If the gate opens Lena can send 5 carts.
+On weekdays, the red bus makes 18 stops.	On weekdays the red bus makes 18 stops.	On weekdays the red bus never makes 18 stops.	On weekends the red bus makes 18 stops.	On weekdays the red bus makes 81 stops.	On weekdays the green bus makes 18 stops.
+After calibration, Orion's error rate fell by 6%.	After calibration Orion's error rate decreased by 6%.	After calibration Orion's error rate increased by 6%.	Before calibration Orion's error rate fell by 6%.	After calibration Orion's error rate fell by 60%.	After calibration Vega's error rate fell by 6%.
+The study has ended. In winter, Maple Lake rose 11 cm.	In winter Maple Lake rose 11 cm.	In winter Maple Lake fell 11 cm.	In summer Maple Lake rose 11 cm.	In winter Maple Lake rose 110 cm.	In winter Cedar Lake rose 11 cm.
+In the pilot, Cedar Bank approved 25 requests and Elm Bank approved 8 requests.	In the pilot Elm Bank approved 8 requests.	In the pilot Elm Bank rejected 8 requests.	After the pilot Elm Bank approved 8 requests.	In the pilot Elm Bank approved 25 requests.	In the pilot Cedar Bank approved 8 requests.
+Only during rehearsals, Mira may reserve 4 seats.	Only during rehearsals Mira may reserve 4 seats.	During rehearsals Mira may not reserve 4 seats.	Mira may reserve 4 seats.	Only during rehearsals Mira may reserve 14 seats.	Only during rehearsals Nina may reserve 4 seats.
+In June, Pine Mill shipped 1,500 boxes.	In June Pine Mill shipped 1500 boxes.	In June Pine Mill did not ship 1500 boxes.	In July Pine Mill shipped 1500 boxes.	In June Pine Mill shipped 15000 boxes.	In June Oak Mill shipped 1500 boxes.
+On Monday, Rosa gave Leon 3 tickets.	On Monday Rosa gave Leon 3 tickets.	On Monday Rosa did not give Leon 3 tickets.	On Tuesday Rosa gave Leon 3 tickets.	On Monday Rosa gave Leon 30 tickets.	On Monday Leon gave Rosa 3 tickets.
+The east lift closes for 2 hours unless demand is high.	The east lift closes for 2 hours unless demand is high.	The east lift opens for 2 hours unless demand is high.	The east lift closes for 2 hours.	The east lift closes for 12 hours unless demand is high.	The west lift closes for 2 hours unless demand is high.
+At low tide, Coral Beach does not allow groups of 30.	At low tide Coral Beach does not allow groups of 30.	At low tide Coral Beach allows groups of 30.	At high tide Coral Beach does not allow groups of 30.	At low tide Coral Beach does not allow groups of 300.	At low tide Pearl Beach does not allow groups of 30.
+During testing, Unit A used 9 watts. Unit B was not tested.	During testing Unit A used 9 watts.	During testing Unit A did not use 9 watts.	During production Unit A used 9 watts.	During testing Unit A used 90 watts.	During testing Unit B used 9 watts.
+In high winds, the yellow kite reached at least 50 meters.	In high winds the yellow kite reached no less than 50 meters.	In high winds the yellow kite reached less than 50 meters.	In light winds the yellow kite reached at least 50 meters.	In high winds the yellow kite reached at least 150 meters.	In high winds the purple kite reached at least 50 meters.
+Before dawn, Team Amber led Team Jade by 7 points.	Before dawn Team Amber led Team Jade by 7 points.	Before dawn Team Amber trailed Team Jade by 7 points.	After dawn Team Amber led Team Jade by 7 points.	Before dawn Team Amber led Team Jade by 70 points.	Before dawn Team Jade led Team Amber by 7 points.
+For registered users only, Echo enables 10 exports per week.	For registered users only Echo enables 10 exports per week.	For registered users only Echo disables 10 exports per week.	For all users Echo enables 10 exports per week.	For registered users only Echo enables 100 exports per week.	For registered users only Delta enables 10 exports per week.
+The local cache retains 15 records, but only in offline mode.	The local cache retains 15 records only in offline mode.	The local cache does not retain 15 records in offline mode.	The local cache retains 15 records.	The local cache retains 150 records only in offline mode.	The remote cache retains 15 records only in offline mode.

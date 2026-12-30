@@ -9,6 +9,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .citation_guard import citation_binding_errors, citation_conflicts, citation_index
+from .source_independence import assess_source_independence
+
 
 REQUIRED_MULTIHOP_CHECKS = (
     "factual_correctness",
@@ -94,17 +97,9 @@ def evaluate_research_integrity(
     citation_rows = [
         dict(item) for item in report.get("claim_citations", []) if isinstance(item, dict)
     ]
-    source_by_id = {
-        str(item.get("id") or ""): item for item in sources if str(item.get("id") or "")
-    }
-    evidence_by_id = {
-        str(item.get("id") or ""): item for item in evidence if str(item.get("id") or "")
-    }
-    citations_by_claim: dict[str, dict[str, Any]] = {}
-    for row in citation_rows:
-        for key in (row.get("claim_id"), row.get("claim"), row.get("text")):
-            if key:
-                citations_by_claim[str(key)] = row
+    source_by_id, ambiguous_sources = citation_index(sources)
+    evidence_by_id, ambiguous_evidence = citation_index(evidence)
+    citations_by_claim, ambiguous_rows = citation_index(citation_rows, ("claim_id", "claim", "text"))
 
     rows: list[dict[str, Any]] = []
     blockers: list[dict[str, Any]] = []
@@ -115,7 +110,8 @@ def evaluate_research_integrity(
     for claim in claims:
         claim_id = str(claim.get("id") or "")
         claim_text = str(claim.get("text") or "")
-        citation_row = citations_by_claim.get(claim_id) or citations_by_claim.get(claim_text) or {}
+        citation_key = claim_id if claim_id in citations_by_claim else claim_text
+        citation_row = citations_by_claim.get(citation_key, {})
         evidence_ids = _dedupe(
             [
                 *[str(value) for value in claim.get("evidence_ids", []) if value],
@@ -165,10 +161,22 @@ def evaluate_research_integrity(
             if verdict == "contradicted"
             else resolved_evidence
         )
-        if evidence_ids and not missing_evidence and direction_evidence:
-            passed_checks += 1
-        else:
+        conflicts = []
+        if verdict == "supported":
+            conflicts = citation_conflicts(claim_text, resolved_evidence, ambiguous_ids=ambiguous_evidence)
+            binding_errors = citation_binding_errors(claim, citation_row, resolved_evidence)
+            if citation_key in ambiguous_rows:
+                binding_errors.append("ambiguous_citation_row")
+            if ambiguous_sources.intersection(source_ids):
+                binding_errors.append("ambiguous_source_id")
+            if binding_errors:
+                conflicts.append({"evidence_id": None, "reasons": binding_errors})
+        if not evidence_ids or missing_evidence or not direction_evidence:
             reasons.append("claim_evidence_missing")
+        elif not conflicts:
+            passed_checks += 1
+        for conflict in conflicts:
+            reasons.extend(conflict["reasons"])
         if source_ids and not missing_sources:
             passed_checks += 1
         else:
@@ -202,7 +210,12 @@ def evaluate_research_integrity(
                     "reasons": degraded_evidence,
                 }
             )
-        if verdict == "supported" and risk_level == "high" and len(source_ids) < 2:
+        lineage = assess_source_independence(
+            (item for item in [*supporting, *contradicting] if str(item.get("id")) not in ambiguous_evidence
+             and str(item.get("source_id")) not in ambiguous_sources),
+            source_by_id, claim=claim_text,
+        )
+        if verdict == "supported" and risk_level == "high" and lineage["support_count"] < 2:
             blockers.append(
                 {
                     "claim_id": claim_id,
@@ -220,7 +233,13 @@ def evaluate_research_integrity(
                 "claim_id": claim_id,
                 "claim": claim_text,
                 "verdict": verdict,
-                "claim_support": "present" if supporting and not missing_evidence else "contradicted" if contradicting and not missing_evidence else "missing",
+                "claim_support": (
+                    "needs_review" if conflicts else
+                    "present" if supporting and not missing_evidence else
+                    "contradicted" if contradicting and not missing_evidence else "missing"
+                ),
+                "citation_conflicts": conflicts,
+                "source_independence": lineage,
                 "citation_record": "present" if local_citation_present else "missing",
                 "citation_existence": "verified"
                 if externally_verified and len(externally_verified) == len(source_ids)
@@ -258,6 +277,7 @@ def evaluate_research_integrity(
         "passport": build_material_passport(report),
         "limits": [
             "citation_existence is not_checked unless a source carries explicit verification_status",
+            "citation checks flag local discrepancies only and do not establish entailment",
             "this gate uses local artifacts only and never substitutes model memory for evidence",
         ],
     }

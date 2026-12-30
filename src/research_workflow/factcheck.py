@@ -4,9 +4,13 @@ import re
 from collections import Counter
 from typing import Iterable
 
-from .models import Claim, Evidence, Verdict
+from .citation_guard import citation_conflicts, citation_index
+from .models import Claim, Evidence, Source, Verdict
+from .source_independence import assess_source_independence
 from .store import stable_id
 
+
+SUPPORT_SCORE = 0.55
 
 HIGH_RISK_PATTERNS = [
     r"\b\d{4}\b",
@@ -73,9 +77,18 @@ def verify_claims(
     *,
     min_score: float = 0.18,
     high_risk_min_sources: int = 2,
+    sources: Iterable[Source | dict] | None = None,
 ) -> list[Claim]:
+    source_index = None
+    if sources is not None:
+        source_index, ambiguous = citation_index(
+            source.to_dict() if isinstance(source, Source) else source for source in sources
+        )
+        for sid in ambiguous:
+            source_index.pop(sid)
     verified: list[Claim] = []
     for claim in claims:
+        claim.citation_conflicts = []
         scored = sorted(
             ((_similarity(claim.text, ev.quote_or_paraphrase), ev) for ev in evidence),
             key=lambda item: item[0],
@@ -88,15 +101,42 @@ def verify_claims(
             claim.evidence_ids = []
         else:
             best_score = relevant[0][0]
-            evidence_ids = [ev.id for _, ev in relevant[:3]]
-            claim.evidence_ids = evidence_ids
+            cited = relevant[:3]
             claim.confidence = min(0.95, round(best_score, 2))
-            claim.verdict = _infer_verdict(claim.text, [ev.quote_or_paraphrase for _, ev in relevant[:3]], best_score)
-            if claim.risk_level == "high" and claim.verdict == Verdict.SUPPORTED:
-                independent_sources = _independent_source_count(relevant)
-                if independent_sources < high_risk_min_sources:
+            claim.verdict = _infer_verdict(claim.text, [ev.quote_or_paraphrase for _, ev in cited], best_score)
+            if claim.verdict == Verdict.SUPPORTED:
+                # A weak lexical hit cannot validate a stronger hit or count as
+                # another independent source. Keep contested IDs for review.
+                cited = [(score, ev) for score, ev in cited if score >= SUPPORT_SCORE]
+                for score, ev in scored:
+                    if ev.support_direction != Verdict.CONTRADICTED or (score, ev) in cited:
+                        continue
+                    if score >= SUPPORT_SCORE or _matches_counter_subject(claim, ev):
+                        # A different reported number can depress the lexical
+                        # score. Keep the refutation for review, never support.
+                        cited = cited[:2] + [(score, ev)]
+                        break
+                claim.citation_conflicts = citation_conflicts(claim.text, (ev.to_dict() for _, ev in cited))
+                too_few_sources = False
+                if claim.risk_level == "high":
+                    # A flood of mirrors must not crowd a fourth, original record
+                    # out of the three available citation slots.
+                    strong = [(score, ev) for score, ev in relevant if score >= SUPPORT_SCORE]
+                    assessment = _lineage(claim.text, strong, source_index)
+                    if strong != cited:
+                        # A disputed record can score below SUPPORT_SCORE. Reserve
+                        # its slot before distributing the remaining slots.
+                        disputed = {row["evidence_id"] for row in claim.citation_conflicts}
+                        pinned = [item for item in cited if item[1].id in disputed]
+                        cited = _diverse_citations(strong, assessment["families"], pinned)
+                        claim.citation_conflicts = citation_conflicts(claim.text, (ev.to_dict() for _, ev in cited))
+                    # Never split a family merely because a linking article
+                    # did not fit in the displayed citation slots.
+                    too_few_sources = min(assessment["support_count"], len(cited)) < high_risk_min_sources
+                if claim.citation_conflicts or too_few_sources:
                     claim.verdict = Verdict.PARTIAL
                     claim.confidence = min(claim.confidence, 0.54)
+            claim.evidence_ids = [ev.id for _, ev in cited]
         verified.append(claim)
     return verified
 
@@ -197,10 +237,49 @@ def _infer_verdict(claim: str, evidence_texts: list[str], score: float) -> Verdi
     if any(marker in joined for marker in contradiction_markers) and not any(marker in claim_lower for marker in contradiction_markers):
         if score >= 0.35:
             return Verdict.CONTRADICTED
-    if score >= 0.55:
+    if score >= SUPPORT_SCORE:
         return Verdict.SUPPORTED
     return Verdict.PARTIAL
 
 
-def _independent_source_count(relevant: list[tuple[float, Evidence]]) -> int:
-    return len({ev.source_id for _, ev in relevant if ev.source_id})
+def _matches_counter_subject(claim: Claim, ev: Evidence) -> bool:
+    if ev.claim_relevance and ev.claim_relevance in {claim.text, claim.id}:
+        return True
+    # The lexical tokenizer treats a whole Han clause as one term. Recover
+    # matching subjects across edits, excluding bare dates and short phrases.
+    def pairs(text: str) -> set[str]:
+        return {word[i:i + 2] for word in re.findall(r"[\u3400-\u9fff]{3,}", text)
+                for i in range(len(word) - 1)}
+
+    subject = pairs(claim.text)
+    overlap = len(subject & pairs(ev.quote_or_paraphrase))
+    return overlap >= 4 and overlap >= len(subject) / 2
+
+
+def _lineage(text: str, cited: list[tuple[float, Evidence]], sources: dict | None) -> dict:
+    rows = []
+    for _, ev in cited:
+        row = ev.to_dict()
+        # Legacy Evidence defaults to NOT_FOUND until lexical verification.
+        if ev.support_direction == Verdict.NOT_FOUND:
+            row["support_direction"] = "supported"
+        rows.append(row)
+    return assess_source_independence(rows, sources, claim=text)
+
+
+def _diverse_citations(
+    strong: list[tuple[float, Evidence]], families: list[dict], pinned: list[tuple[float, Evidence]],
+) -> list[tuple[float, Evidence]]:
+    group = {sid: i for i, family in enumerate(families) for sid in family["source_ids"]}
+    seen = {group.get(ev.source_id) for _, ev in pinned}
+    chosen, rest = [], []
+    for item in strong:
+        if item in pinned:
+            continue
+        family = group.get(item[1].source_id)
+        if family is None or family in seen:
+            rest.append(item)
+        else:
+            chosen.append(item)
+            seen.add(family)
+    return (chosen + rest)[:3 - len(pinned)] + pinned

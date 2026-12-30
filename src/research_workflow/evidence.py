@@ -15,6 +15,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.request import Request, urlopen
 
+from .citation_guard import context_is_truncated, detached_context
 from .models import Evidence, Source, Verdict
 from .search import infer_publisher, infer_source_type
 from .store import stable_id
@@ -86,14 +87,29 @@ def extract_evidence_from_sources(sources: list[Source], *, fetch: bool = False)
         extraction_method = "search_snippet" if source.snippet else "manual_placeholder"
         quote_type = "snippet" if source.snippet else "manual_note"
         passage_urls: dict[str, str] = {}
+        truncated: set[str] = set()
+        contexts: dict[str, str] = {}
+        spans: dict[str, dict[str, int]] = {}
         provider_passages = source.provider_metadata.get("passages", []) if isinstance(source.provider_metadata, dict) else []
         if not fetch and isinstance(provider_passages, list):
             for passage in provider_passages:
                 if not isinstance(passage, dict):
                     continue
-                passage_text = clean_text(str(passage.get("text") or ""))[:1200]
-                if not passage_text:
+                full_text = str(passage.get("text") or "")
+                if passage.get("quote_context") is None:
+                    full_text = clean_text(full_text)
+                passage_text = full_text[:1200]
+                if len(full_text) > 1200 or context_is_truncated(passage):
+                    truncated.add(passage_text)
+                if not passage_text.strip():
                     continue
+                span = passage.get("quote_span")
+                if span is not None and spans.setdefault(passage_text, span) != span:
+                    truncated.add(passage_text)
+                if passage.get("quote_context") is not None:
+                    context = passage["quote_context"]
+                    if not isinstance(context, str) or len(context) > 16384 or contexts.setdefault(passage_text, context) != context:
+                        truncated.add(passage_text)
                 snippets.append(passage_text)
                 passage_urls[passage_text] = str(passage.get("citation_url") or source.url)
             if snippets:
@@ -104,24 +120,36 @@ def extract_evidence_from_sources(sources: list[Source], *, fetch: bool = False)
             if page:
                 enrich_source_from_page(source, page)
                 snippets = evidence_snippets(page)
+                body = clean_text(page.text)
+                for excerpt in snippets:
+                    if (excerpt != page.description or excerpt in body) and detached_context(body, excerpt):
+                        truncated.add(excerpt)
                 text = page.text or page.description or source.snippet
                 extraction_method = page.fetch_method or "fetched_html"
                 quote_type = "reader_text" if page.fetch_method.startswith(("web_content_fetcher", "jina_reader", "firecrawl", "personal_intelligence_desk", "web_access")) else "fetched_text"
         if not text:
             text = f"Manual source recorded for later review: {source.url}"
-        snippets = snippets or [clean_text(text)[:1200]]
+        if not snippets:
+            full_text = clean_text(text)
+            snippets = [full_text[:1200]]
+            if len(full_text) > 1200:
+                truncated.add(snippets[0])
         for snippet in snippets:
+            cleaned = snippet if snippet in contexts else clean_text(snippet)
             item = Evidence(
                 id=stable_id(source.id, snippet, prefix="ev_"),
                 source_id=source.id,
-                quote_or_paraphrase=clean_text(snippet)[:1200],
+                quote_or_paraphrase=cleaned[:1200],
+                context_truncated=snippet in truncated or len(cleaned) > 1200,
+                quote_context=contexts.get(snippet),
+                quote_span=spans.get(snippet),
                 claim_relevance="page excerpt" if fetch else "general source evidence",
                 support_direction=Verdict.PARTIAL,
                 confidence=0.25 if "Manual source recorded" in snippet else 0.65 if fetch else 0.5,
                 extraction_method=extraction_method,
-                text_length=len(clean_text(snippet)),
+                text_length=len(cleaned),
                 source_quote_type=quote_type,
-                evidence_url=passage_urls.get(clean_text(snippet)[:1200], source.url),
+                evidence_url=passage_urls.get(cleaned[:1200], source.url),
             )
             evidence.append(item)
     return evidence

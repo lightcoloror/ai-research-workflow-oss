@@ -81,7 +81,7 @@ def deepen_uncertain_claims(
                 local_matches = retrieve_evidence_bm25(query, working_evidence, limit=max_results)
                 if local_matches:
                     local_evidence = [match.evidence for match in local_matches]
-                    local_claim = verify_claims([claim], local_evidence)[0]
+                    local_claim = verify_claims([claim], local_evidence, sources=working_sources)[0]
                     if local_claim.verdict in stop_verdicts:
                         claim = local_claim
                         working_claims[claim_index] = claim
@@ -126,7 +126,7 @@ def deepen_uncertain_claims(
             new_evidence = extract_evidence_from_sources(new_sources, fetch=fetch_urls) if new_sources else []
             working_sources = _merge_sources(working_sources, new_sources)
             working_evidence = _merge_evidence(working_evidence, new_evidence)
-            claim = verify_claims([claim], working_evidence)[0]
+            claim = verify_claims([claim], working_evidence, sources=working_sources)[0]
             working_claims[claim_index] = claim
             attempts.append(
                 ClaimDeepenAttempt(

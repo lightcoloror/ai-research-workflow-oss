@@ -282,7 +282,7 @@ def run_search_pipeline(
     annotate_source_quality(sources)
     evidence = extract_evidence_from_sources(sources, fetch=fetch_urls) if sources else []
     evidence = _dedupe_evidence([*evidence, *external_evidence])
-    claims = _auto_verify_claims(topic, evidence) if auto_verify else []
+    claims = _auto_verify_claims(topic, evidence, sources) if auto_verify else []
     revision_suggestions = suggest_revisions(claims, evidence) if claims else []
     warning = "; ".join(dict.fromkeys(warnings))
 
@@ -1442,11 +1442,11 @@ def _provider_cost_notes(provider: str) -> dict:
     return {"cost_tier": cost_tier, "limit_note": limit_note}
 
 
-def _auto_verify_claims(topic: str, evidence: list[Evidence]) -> list[Claim]:
+def _auto_verify_claims(topic: str, evidence: list[Evidence], sources: list[Source] | None = None) -> list[Claim]:
     text = synthesize_claim_text(topic, evidence)
     if not text:
         return []
-    return verify_claims(extract_atomic_claims(text), evidence)
+    return verify_claims(extract_atomic_claims(text), evidence, sources=sources)
 
 
 def _canonical_source_key(source: Source) -> str:

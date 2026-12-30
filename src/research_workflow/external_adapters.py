@@ -5,9 +5,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .citation_guard import context_is_truncated
 from .evidence import source_from_url
 from .models import Claim, Evidence, Source, SourceType, Verdict
 from .search import infer_publisher, infer_source_type
+from .source_independence import origin_metadata
 from .store import stable_id
 
 
@@ -58,8 +60,9 @@ def normalize_external_payload(payload: dict[str, Any], *, topic: str = "", adap
             records.warnings.append(f"{adapter}: skipped non-object evidence")
             continue
         source = _source_for_evidence(row, topic=topic, adapter=adapter, sources_by_url=sources_by_url, sources_by_external_id=sources_by_external_id)
-        text = _clean(row.get("quote_or_paraphrase") or row.get("quote") or row.get("text") or row.get("snippet") or row.get("content"))
-        if not source or not text:
+        raw = row.get("quote_or_paraphrase") or row.get("quote") or row.get("text") or row.get("snippet") or row.get("content")
+        text = raw if row.get("quote_context") is not None and isinstance(raw, str) else _clean(raw)
+        if not source or not text.strip():
             records.warnings.append(f"{adapter}: skipped evidence without source or text")
             continue
         if source not in records.sources:
@@ -69,6 +72,10 @@ def normalize_external_payload(payload: dict[str, Any], *, topic: str = "", adap
                 id=_clean(row.get("id")) or stable_id(adapter, source.id, text, prefix="ev_"),
                 source_id=source.id,
                 quote_or_paraphrase=text,
+                quote_context=row.get("quote_context"),
+                quote_span=row.get("quote_span"),
+                context_truncated=context_is_truncated(row),
+                evidence_url=_clean(row.get("evidence_url")),
                 claim_relevance=_clean(row.get("claim_relevance") or row.get("relevance") or "external adapter evidence"),
                 support_direction=_verdict(row.get("support_direction") or row.get("verdict"), Verdict.PARTIAL),
                 confidence=_confidence(row.get("confidence"), 0.7),
@@ -119,6 +126,7 @@ def _source_from_external(row: dict[str, Any], *, topic: str, adapter: str) -> S
     source.publisher = _clean(row.get("publisher")) or infer_publisher(url)
     source.published_at = _clean(row.get("published_at") or row.get("date"))
     source.search_engine = adapter
+    source.provider_metadata.update(origin_metadata(row))
     source.snippet = _clean(row.get("snippet") or row.get("summary") or row.get("description"))
     return source
 
