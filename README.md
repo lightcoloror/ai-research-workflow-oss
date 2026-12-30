@@ -106,3 +106,9 @@ run is claimed.
 ## Optional Windows uninstall source
 
 See [NSSM exit handling and isolated synthetic controls](docs/uninstall-native-exit-source.md). This optional Windows service source has limited synthetic verification; the public edition deployment exclusions above otherwise remain. No service operation was performed.
+
+## About the Author
+
+I’m [Bingcan (Lucas) Huang](https://tuyujia.com.cn/acan/), an insurance broker with a background in Chinese medicine who builds software with AI in his spare time.
+
+You can also browse [my other tools](https://tuyujia.com.cn/acan/tools.html) or read [how I got here](https://tuyujia.com.cn/acan/cv/index.html).
